@@ -6,15 +6,21 @@ import type { EventPublisher, ExpenseEvent } from './event-publisher';
 /** Point d'entree des evenements dans RabbitMQ. expense-service ne sait pas qui les ecoute. */
 const EXCHANGE = 'splitly.events';
 const CONFIRM_TIMEOUT_MS = 3000;
+/**
+ * Delai maximum d'une tentative de connexion. Quand le pod RabbitMQ est remplace, Kubernetes peut laisser une
+ * tentative sans reponse : sans ce delai, elle bloque les suivantes pendant 2 minutes.
+ */
+const CONNECT_TIMEOUT_MS = 5000;
 
 export class RabbitMqEventPublisher implements EventPublisher {
   private channel: ConfirmChannel | null = null; // null = pas connecte
   private connection: { close(): Promise<void> } | null = null;
 
   /** Ne bloque pas le demarrage : amqplib se connecte, et se reconnecte, en arriere-plan. */
-  static async start(url: string): Promise<RabbitMqEventPublisher> {
+  static async start(url: string, connectTimeoutMs = CONNECT_TIMEOUT_MS): Promise<RabbitMqEventPublisher> {
     const publisher = new RabbitMqEventPublisher();
     const connection = await connect(url, {
+      timeout: connectTimeoutMs,
       recovery: {
         waitForConnect: false,
         initialDelay: 500,
