@@ -16,7 +16,7 @@ spec:
       containers:
         - name: expense-service
           # Image publiee et signee par la CI : le tag est l'identifiant du commit.
-          image: vektys/splitly-expense-service:7fb854c479498130d64faae2a0a269cc54110d40
+          image: vektys/splitly-expense-service:71a2610805b0bc9d0cbe7d5532109c6ab81b535e
           ports:
             - containerPort: 8081
           env:

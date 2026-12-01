@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: balance-service
-          image: vektys/splitly-balance-service:1.0.0
+          image: vektys/splitly-balance-service:1.0.1
           ports:
             - containerPort: 8082
           env:
