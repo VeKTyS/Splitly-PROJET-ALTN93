@@ -19,6 +19,11 @@ export function formatCents(cents: number, currency: string): string {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(cents / 100)
 }
 
+/** Meme chose avec le signe : "+12,50 €" ou "-12,50 €". Pas de signe pour 0. */
+export function formatSignedCents(cents: number, currency: string): string {
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, signDisplay: 'exceptZero' }).format(cents / 100)
+}
+
 /** Date du jour au format AAAA-MM-JJ, en heure locale (toISOString donnerait la date UTC, fausse apres minuit en hiver). */
 export function todayLocal(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')

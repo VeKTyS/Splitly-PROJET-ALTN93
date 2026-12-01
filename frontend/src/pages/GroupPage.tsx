@@ -20,6 +20,7 @@ import {
 } from '@mui/material'
 import { type FormEvent, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import Balances from '../components/Balances'
 import Expenses from '../components/Expenses'
 import { api, ApiError } from '../services/api'
 import { localStore } from '../services/storage'
@@ -179,6 +180,8 @@ function GroupView({ group, onChange }: { group: Group; onChange: (group: Group)
           onChange({ ...group, participants: group.participants.filter((p) => p.id !== id) })
         }}
       />
+
+      {group.participants.length > 0 && <Balances group={group} me={me} />}
 
       <Expenses group={group} me={me} />
 

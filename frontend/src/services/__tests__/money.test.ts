@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCents, formatShortDate, parseAmountToCents, todayLocal } from '../money'
+import { formatCents, formatShortDate, formatSignedCents, parseAmountToCents, todayLocal } from '../money'
 
 describe('parseAmountToCents', () => {
   it.each([
@@ -35,6 +35,14 @@ describe('affichage', () => {
   it('formate des centimes en euros, au format francais', () => {
     // Intl utilise des espaces insecables : on les normalise pour comparer.
     expect(formatCents(1250, 'EUR').replace(/\s/g, ' ')).toBe('12,50 €')
+  })
+
+  it.each([
+    [6000, '+60,00 €'],
+    [-750, '-7,50 €'],
+    [0, '0,00 €'],
+  ])('affiche le signe d un solde : %i', (cents, expected) => {
+    expect(formatSignedCents(cents, 'EUR').replace(/\s/g, ' ')).toBe(expected)
   })
 
   it('date du jour en heure locale, et date courte', () => {

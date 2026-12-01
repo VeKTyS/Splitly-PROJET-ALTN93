@@ -83,6 +83,13 @@ describe('api', () => {
     expect(deleteInit.method).toBe('DELETE')
   })
 
+  it('soldes : lit ceux du groupe demande', async () => {
+    const fetchMock = mockFetch(json(200, { balances: [], settlements: [] }))
+
+    expect(await api.getBalances(3)).toEqual({ balances: [], settlements: [] })
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('/api/balances/3')
+  })
+
   it('409 (personne hors du groupe) : message lisible', async () => {
     mockFetch(json(409, { detail: 'Le payeur 99 ne fait pas partie du groupe 1' }))
 

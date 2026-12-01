@@ -1,4 +1,4 @@
-import type { Expense, Group, NewExpense, Participant } from '../types'
+import type { BalanceSummary, Expense, Group, NewExpense, Participant } from '../types'
 
 /** Erreur d'appel a l'API, avec un message deja lisible par l'utilisateur. */
 export class ApiError extends Error {
@@ -90,5 +90,9 @@ export const api = {
 
   deleteExpense(id: number): Promise<void> {
     return request(`/api/expenses/${id}`, { method: 'DELETE' })
+  },
+
+  getBalances(groupId: number): Promise<BalanceSummary> {
+    return request(`/api/balances/${groupId}`)
   },
 }

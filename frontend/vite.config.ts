@@ -13,11 +13,12 @@ const GATEWAY: Record<string, ProxyOptions> = {
 const LOCAL_SERVICES: Record<string, string> = {
   '/api/groups': 'http://localhost:8080',
   '/api/expenses': 'http://localhost:8081',
+  '/api/balances': 'http://localhost:8082',
 }
 
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   server: {
-    proxy: mode === 'local' ? LOCAL_SERVICES : GATEWAY,
+    proxy: mode === 'services' ? LOCAL_SERVICES : GATEWAY,
   },
 }))

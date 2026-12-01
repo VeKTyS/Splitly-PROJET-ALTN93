@@ -38,6 +38,23 @@ export interface Expense {
 
 export type NewExpense = Omit<Expense, 'id' | 'createdAt'>
 
+export interface Balance {
+  participantId: number
+  balanceCents: number // positif : on lui doit ; negatif : il doit
+}
+
+export interface Settlement {
+  fromParticipantId: number
+  toParticipantId: number
+  amountCents: number
+}
+
+/** Reponse de balance-service. Elle ne contient que des ids : les noms viennent du groupe. */
+export interface BalanceSummary {
+  balances: Balance[]
+  settlements: Settlement[]
+}
+
 /** Ce que le navigateur retient d'un groupe pour l'afficher dans « Mes groupes ». */
 export interface KnownGroup {
   id: number
