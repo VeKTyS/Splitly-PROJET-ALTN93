@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: splitly
+spec:
+  replicas: 1
+  # Recreate : jamais deux RabbitMQ en meme temps sur le meme dossier de donnees.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      # RabbitMQ range ses donnees dans un dossier a son nom de machine. Sans nom fixe, chaque nouveau pod
+      # repartirait d'un dossier vide, et les messages en attente seraient perdus.
+      hostname: rabbitmq
+      # Kubernetes ajoute sinon des variables RABBITMQ_..., que RabbitMQ pourrait prendre pour sa configuration.
+      enableServiceLinks: false
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4.4.1-alpine
+          ports:
+            - containerPort: 5672
+          # Utilisateur et mot de passe : dans le Secret rabbitmq-secret, jamais dans ce fichier.
+          envFrom:
+            - secretRef:
+                name: rabbitmq-secret
+          # On teste le port, sans lancer de commande dans le conteneur : lancee trop tot, elle creerait
+          # le fichier .erlang.cookie au nom de root, et RabbitMQ ne pourrait plus demarrer.
+          readinessProbe:
+            tcpSocket:
+              port: 5672
+          volumeMounts:
+            - mountPath: /var/lib/rabbitmq
+              name: rabbitmq-data
+      volumes:
+        - name: rabbitmq-data
+          persistentVolumeClaim:
+            claimName: rabbitmq-pv-claim

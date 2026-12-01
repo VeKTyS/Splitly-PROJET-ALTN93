@@ -1,0 +1,31 @@
+# Disque de RabbitMQ : les messages en attente survivent a la suppression du pod.
+# Classe de stockage differente de celle de PostgreSQL : chacun est sur d'obtenir son propre disque.
+kind: PersistentVolume
+apiVersion: v1
+metadata:
+  name: rabbitmq-pv-volume
+  labels:
+    app: rabbitmq
+spec:
+  storageClassName: manual-rabbitmq
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: /data/splitly-rabbitmq
+---
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: rabbitmq-pv-claim
+  namespace: splitly
+  labels:
+    app: rabbitmq
+spec:
+  storageClassName: manual-rabbitmq
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
