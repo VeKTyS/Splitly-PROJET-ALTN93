@@ -8,10 +8,20 @@ const EXCHANGE = 'splitly.events';
 const QUEUE = 'balance-service.expenses';
 const EVENT_TYPES = ['expense.created', 'expense.deleted'];
 const RETRY_DELAY_MS = 1000;
+/**
+ * Delai maximum d'une tentative de connexion. Quand le pod RabbitMQ est remplace, Kubernetes peut laisser une
+ * tentative sans reponse : sans ce delai, elle bloque les suivantes pendant 2 minutes.
+ */
+const CONNECT_TIMEOUT_MS = 5000;
 
 /** Ecoute les evenements. Ne bloque pas le demarrage : amqplib se connecte, et se reconnecte, en arriere-plan. */
-export async function startConsumer(url: string, expenses: ExpenseViewRepository): Promise<{ close(): Promise<void> }> {
+export async function startConsumer(
+  url: string,
+  expenses: ExpenseViewRepository,
+  connectTimeoutMs = CONNECT_TIMEOUT_MS,
+): Promise<{ close(): Promise<void> }> {
   const connection = await connect(url, {
+    timeout: connectTimeoutMs,
     recovery: {
       waitForConnect: false,
       initialDelay: 500,
