@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: balance-service
+  namespace: splitly
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: balance-service
+  template:
+    metadata:
+      labels:
+        app: balance-service
+    spec:
+      containers:
+        - name: balance-service
+          image: vektys/splitly-balance-service:1.0.0
+          ports:
+            - containerPort: 8082
+          env:
+            # Identifiants lus dans les Secrets, puis assembles dans les URL : $(VAR) reprend une variable definie au-dessus.
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: POSTGRES_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: POSTGRES_PASSWORD }
+            - name: DATABASE_URL
+              value: postgres://$(DB_USER):$(DB_PASSWORD)@postgres:5432/balances_db
+            - name: MQ_USER
+              valueFrom:
+                secretKeyRef: { name: rabbitmq-secret, key: RABBITMQ_DEFAULT_USER }
+            - name: MQ_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: rabbitmq-secret, key: RABBITMQ_DEFAULT_PASS }
+            - name: RABBITMQ_URL
+              value: amqp://$(MQ_USER):$(MQ_PASSWORD)@rabbitmq:5672
+          # Le pod ne recoit du trafic que quand /health repond.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8082
+          # Si /health ne repond plus, Kubernetes redemarre le conteneur.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8082
