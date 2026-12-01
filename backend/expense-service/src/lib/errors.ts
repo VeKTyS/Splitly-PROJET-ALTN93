@@ -21,3 +21,11 @@ export class GroupServiceUnavailableError extends Error {
     this.name = 'GroupServiceUnavailableError';
   }
 }
+
+/** 503 : le broker d'evenements ne repond pas, on refuse d'ecrire plutot que de fausser les soldes. */
+export class EventBusUnavailableError extends Error {
+  constructor() {
+    super("le broker d'evenements est injoignable");
+    this.name = 'EventBusUnavailableError';
+  }
+}

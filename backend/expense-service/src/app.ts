@@ -1,6 +1,11 @@
 import express, { type ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { GroupServiceUnavailableError, NotFoundError, RuleViolationError } from './lib/errors';
+import {
+  EventBusUnavailableError,
+  GroupServiceUnavailableError,
+  NotFoundError,
+  RuleViolationError,
+} from './lib/errors';
 import { createExpenseRouter } from './routes/expense.routes';
 import type { ExpenseService } from './services/expense.service';
 
@@ -46,6 +51,10 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
   if (err instanceof GroupServiceUnavailableError) {
     sendProblem(res, 503, 'Service Unavailable', 'Impossible de verifier le groupe pour le moment');
+    return;
+  }
+  if (err instanceof EventBusUnavailableError) {
+    sendProblem(res, 503, 'Service Unavailable', 'Impossible de modifier les depenses pour le moment');
     return;
   }
   // JSON mal forme dans le corps : erreur du client, pas du serveur.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupDirectory } from '../clients/group-directory';
+import { NoEventPublisher } from '../events/event-publisher';
 import { NotFoundError, RuleViolationError } from '../lib/errors';
 import { memoryRepository } from './memory-db';
 import { ExpenseService } from '../services/expense.service';
@@ -22,7 +23,7 @@ const hotel = {
 };
 
 async function newService() {
-  return new ExpenseService(await memoryRepository(), fakeGroups);
+  return new ExpenseService(await memoryRepository(), fakeGroups, new NoEventPublisher());
 }
 
 describe('ExpenseService', () => {

@@ -7,6 +7,8 @@ const envSchema = z.object({
   GROUP_SERVICE_URL: z.url().default('http://localhost:8080'),
   // Absent : base en memoire. Present (Kubernetes) : postgres://utilisateur:motdepasse@hote:5432/expenses_db
   DATABASE_URL: z.string().min(1).optional(),
+  // Absent : aucun evenement envoye. Present : amqp://utilisateur:motdepasse@hote:5672
+  RABBITMQ_URL: z.string().min(1).optional(),
 });
 
 /** Lu une seule fois au demarrage : une variable invalide fait planter le service tout de suite, pas en pleine requete. */

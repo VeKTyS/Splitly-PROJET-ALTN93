@@ -2,6 +2,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
 import type { GroupDirectory } from '../clients/group-directory';
+import { NoEventPublisher } from '../events/event-publisher';
 import { GroupServiceUnavailableError } from '../lib/errors';
 import { memoryRepository } from './memory-db';
 import { ExpenseService } from '../services/expense.service';
@@ -30,7 +31,7 @@ describe('API /api/expenses', () => {
   let app: ReturnType<typeof createApp>;
 
   beforeEach(async () => {
-    app = createApp(new ExpenseService(await memoryRepository(), fakeGroups));
+    app = createApp(new ExpenseService(await memoryRepository(), fakeGroups, new NoEventPublisher()));
   });
 
   it('POST cree une depense : 201 et en-tete Location', async () => {
