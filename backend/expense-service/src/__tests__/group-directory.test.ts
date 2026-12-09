@@ -13,6 +13,8 @@ const TIMEOUTS = { connectTimeoutMs: 1000, readTimeoutMs: 1000 };
 describe('HttpGroupDirectory', () => {
   let server: Server;
   let baseUrl: string;
+  /** Adresse ou plus rien n'ecoute : un serveur ouvert puis ferme, donc un port libre a coup sur. */
+  let closedUrl: string;
   const requestedUrls: string[] = [];
 
   beforeAll(async () => {
@@ -57,6 +59,11 @@ describe('HttpGroupDirectory', () => {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    const closed = createServer();
+    await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+    closedUrl = `http://127.0.0.1:${(closed.address() as AddressInfo).port}`;
+    await new Promise((resolve) => closed.close(resolve));
   });
 
   afterAll(() => {
@@ -81,6 +88,29 @@ describe('HttpGroupDirectory', () => {
     );
   });
 
+  // La cause sert au diagnostic dans les journaux : une panne differente doit donner une cause differente.
+  it.each([
+    ['erreur HTTP', () => new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(500), 'HTTP 500'],
+    [
+      'reponse hors contrat',
+      () => new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(70),
+      'reponse hors contrat',
+    ],
+    [
+      'delai de lecture depasse',
+      () => new HttpGroupDirectory(baseUrl, { connectTimeoutMs: 1000, readTimeoutMs: 200 }).getParticipantIds(81),
+      'UND_ERR_HEADERS_TIMEOUT',
+    ],
+    ['connexion refusee', () => new HttpGroupDirectory(closedUrl, TIMEOUTS).getParticipantIds(1), 'ECONNREFUSED'],
+    [
+      'nom de machine inconnu',
+      () => new HttpGroupDirectory('http://group-service.invalid:8080', TIMEOUTS).getParticipantIds(1),
+      'ENOTFOUND',
+    ],
+  ])('cause de la panne : %s', async (_cas, call, reason) => {
+    await expect(call()).rejects.toMatchObject({ reason });
+  });
+
   it.each([
     ['champ participants renomme', 70],
     ["corps qui n'est pas du JSON", 71],
@@ -103,8 +133,7 @@ describe('HttpGroupDirectory', () => {
   });
 
   it('group-service injoignable -> GroupServiceUnavailableError', async () => {
-    // Port 1 : rien n'ecoute, la connexion est refusee.
-    await expect(new HttpGroupDirectory('http://127.0.0.1:1', TIMEOUTS).getParticipantIds(1)).rejects.toBeInstanceOf(
+    await expect(new HttpGroupDirectory(closedUrl, TIMEOUTS).getParticipantIds(1)).rejects.toBeInstanceOf(
       GroupServiceUnavailableError,
     );
   });

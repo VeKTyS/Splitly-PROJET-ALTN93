@@ -50,15 +50,15 @@ export class HttpGroupDirectory implements GroupDirectory {
     try {
       // Delais : si group-service est bloque, on repond 503 vite au lieu de faire attendre le client.
       res = await fetch(`${this.baseUrl}/api/groups/${groupId}`, { dispatcher: this.agent });
-    } catch {
-      throw new GroupServiceUnavailableError();
+    } catch (err) {
+      throw new GroupServiceUnavailableError(networkErrorCode(err));
     }
 
     if (res.status === 404) {
       return null;
     }
     if (!res.ok) {
-      throw new GroupServiceUnavailableError();
+      throw new GroupServiceUnavailableError(`HTTP ${res.status}`);
     }
 
     // Reponse 200 mais hors contrat (champ renomme, corps illisible) : on ne peut pas verifier le groupe, donc 503.
@@ -66,8 +66,25 @@ export class HttpGroupDirectory implements GroupDirectory {
     const body: unknown = await res.json().catch(() => undefined);
     const group = groupResponseSchema.safeParse(body);
     if (!group.success) {
-      throw new GroupServiceUnavailableError();
+      throw new GroupServiceUnavailableError('reponse hors contrat');
     }
     return group.data.participants.map((p) => p.id);
   }
+}
+
+/**
+ * Code de l'erreur reseau (ECONNREFUSED, ENOTFOUND, UND_ERR_CONNECT_TIMEOUT...).
+ * fetch l'enveloppe dans un TypeError generique : le vrai code est dans la chaine des "cause".
+ * On ne renvoie que le code, jamais le message : il peut contenir l'adresse appelee.
+ */
+function networkErrorCode(err: unknown): string {
+  let current = err;
+  // 5 niveaux suffisent largement, et la borne evite de tourner en rond sur une chaine circulaire.
+  for (let depth = 0; depth < 5 && current instanceof Error; depth++) {
+    if ('code' in current && typeof current.code === 'string') {
+      return current.code;
+    }
+    current = current.cause;
+  }
+  return 'erreur reseau inconnue';
 }

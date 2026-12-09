@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import type { GroupDirectory } from '../clients/group-directory';
 import { NoEventPublisher } from '../events/event-publisher';
@@ -11,7 +11,7 @@ import { ExpenseService } from '../services/expense.service';
 const fakeGroups: GroupDirectory = {
   async getParticipantIds(groupId) {
     if (groupId === 666) {
-      throw new GroupServiceUnavailableError();
+      throw new GroupServiceUnavailableError('ECONNREFUSED');
     }
     return groupId === 1 ? [10, 11] : null;
   },
@@ -90,6 +90,18 @@ describe('API /api/expenses', () => {
 
     expect(res.status).toBe(503);
     expect(res.body.detail).toBe('Impossible de verifier le groupe pour le moment');
+  });
+
+  it('group-service en panne : la cause va dans les journaux, pas dans la reponse', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await request(app)
+      .post('/api/expenses')
+      .send({ ...restaurant, groupId: 666 });
+
+    expect(log).toHaveBeenCalledWith('group-service indisponible : ECONNREFUSED');
+    expect(JSON.stringify(res.body)).not.toContain('ECONNREFUSED');
+    log.mockRestore();
   });
 
   it('GET liste les depenses du groupe demande, et exige groupId', async () => {
