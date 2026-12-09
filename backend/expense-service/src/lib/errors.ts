@@ -14,9 +14,12 @@ export class RuleViolationError extends Error {
   }
 }
 
-/** 503 : group-service ne repond pas, on ne peut pas verifier la depense. */
+/**
+ * 503 : group-service ne repond pas, on ne peut pas verifier la depense.
+ * reason est la cause technique (ECONNREFUSED, HTTP 500...) : pour les journaux, jamais pour le client.
+ */
 export class GroupServiceUnavailableError extends Error {
-  constructor() {
+  constructor(readonly reason: string) {
     super('group-service est injoignable');
     this.name = 'GroupServiceUnavailableError';
   }

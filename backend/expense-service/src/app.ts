@@ -50,6 +50,8 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
   if (err instanceof GroupServiceUnavailableError) {
+    // La cause sert au diagnostic : elle va dans les journaux, le client ne recoit qu'un message general.
+    console.error(`group-service indisponible : ${err.reason}`);
     sendProblem(res, 503, 'Service Unavailable', 'Impossible de verifier le groupe pour le moment');
     return;
   }

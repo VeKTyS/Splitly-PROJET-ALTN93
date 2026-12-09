@@ -13,7 +13,10 @@ const EXPENSE_SERVICE = join(ROOT, 'backend', 'expense-service');
 const FRONTEND = join(ROOT, 'frontend');
 const WORKFLOWS = join(ROOT, '.github', 'workflows');
 const COMPOSE_FILE = join(ROOT, 'docker-compose.yml');
-const GROUP_URL = process.env.GROUP_URL ?? 'http://localhost:8080';
+const INTEGRATION_TESTS = join(ROOT, 'tests', 'integration', 'inter-service.test.mjs');
+// 127.0.0.1 et non localhost : Compose ne publie les ports que sur cette adresse (pas sur ::1).
+const GROUP_URL = process.env.GROUP_URL ?? 'http://127.0.0.1:8080';
+const EXPENSE_URL = process.env.EXPENSE_URL ?? 'http://127.0.0.1:8081';
 
 const ACTION_SHA = /^[0-9a-f]{40}$/;
 const IMAGE_DIGEST = /@sha256:[0-9a-f]{64}(?:\s|$)/;
@@ -191,6 +194,82 @@ async function smoke() {
   console.log('OK group creation');
 }
 
+// Scénario nominal : les deux services répondent, puis les tests boîte noire passent par HTTP.
+async function integration() {
+  await waitFor(`${GROUP_URL}/health`);
+  await waitFor(`${EXPENSE_URL}/health`);
+  run([process.execPath, '--test', INTEGRATION_TESTS]);
+}
+
+// Scénario dégradé : group-service est arrêté, expense-service doit répondre 503 et rester debout.
+async function degraded() {
+  await waitFor(`${EXPENSE_URL}/health`);
+  // Condition du scénario : sans elle, un 503 dû à une mauvaise adresse passerait pour le bon.
+  if (await answers(`${GROUP_URL}/health`)) {
+    throw new CourseError(`group-service still answers at ${GROUP_URL}: stop it before running degraded`);
+  }
+  let status;
+  let problem;
+  try {
+    const response = await fetch(`${EXPENSE_URL}/api/expenses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // Dépense valide : sans cela expense-service répondrait 400 avant même d'appeler group-service.
+      body: JSON.stringify({
+        groupId: 1,
+        label: 'Degraded',
+        amountCents: 9000,
+        payerId: 1,
+        beneficiaryIds: [1],
+        date: '2026-12-09',
+      }),
+      signal: AbortSignal.timeout(15000), // au-dessus des délais du client (2 s + 3 s)
+    });
+    status = response.status;
+    problem = await response.json();
+  } catch (error) {
+    throw new CourseError(`Expense creation failed: ${error.cause?.code ?? error.message}`);
+  }
+  if (status !== 503) {
+    throw new CourseError(`Expected HTTP 503 while group-service is stopped, got HTTP ${status}`);
+  }
+  // expense-service a deux 503 possibles (groupes, événements) : on veut celui de group-service.
+  if (problem.detail !== 'Impossible de verifier le groupe pour le moment') {
+    throw new CourseError(`HTTP 503 for another reason: ${JSON.stringify(problem)}`);
+  }
+  console.log('OK degraded: HTTP 503');
+  // La panne de group-service ne doit pas faire tomber expense-service.
+  await waitFor(`${EXPENSE_URL}/health`, { timeoutSeconds: 5 });
+}
+
+/** Vrai si l'URL répond, quel que soit le code HTTP. */
+async function answers(url) {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(3000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Les deux scénarios à la suite. finally : les conteneurs sont arrêtés même si un contrôle échoue.
+async function composeTest() {
+  requireCommand('docker');
+  try {
+    run(['docker', 'compose', 'up', '--build', '--detach', '--wait']);
+    await integration();
+    run(['docker', 'compose', 'stop', 'group-service']);
+    await degraded();
+  } finally {
+    // Un échec du nettoyage est signalé sans remplacer l'erreur d'origine : c'est elle qu'il faut lire.
+    try {
+      run(['docker', 'compose', 'down']);
+    } catch (error) {
+      console.error(`WARNING: cleanup failed: ${error.message}`);
+    }
+  }
+}
+
 /** Équivalent de shutil.which : chemin de l'exécutable, ou null s'il est absent du PATH. */
 function which(command) {
   const finder = process.platform === 'win32' ? 'where' : 'which';
@@ -237,6 +316,9 @@ const COMMANDS = {
   'compose-up': composeUp,
   'compose-down': composeDown,
   smoke,
+  integration,
+  degraded,
+  'compose-test': composeTest,
 };
 
 async function main() {
