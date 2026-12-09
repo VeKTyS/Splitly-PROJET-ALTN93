@@ -1,0 +1,28 @@
+# Graphe minimal pour tester le lien expense-service -> group-service.
+# Pas de PostgreSQL ni de RabbitMQ : sans DATABASE_URL chaque service utilise sa base en memoire,
+# et sans RABBITMQ_URL expense-service n'envoie pas d'evenements.
+services:
+  group-service:
+    build: backend/group-service
+    ports:
+      # 127.0.0.1 : joignable depuis cette machine seulement, pas depuis le reste du reseau.
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # wget est fourni par BusyBox dans l'image Alpine : rien a installer. Il echoue si la reponse n'est pas 2xx.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  expense-service:
+    build: backend/expense-service
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      # Dans ce conteneur, localhost designe expense-service lui-meme.
+      # "group-service" est le nom du service ci-dessus : le DNS de Compose le traduit en adresse.
+      GROUP_SERVICE_URL: http://group-service:8080
+    depends_on:
+      group-service:
+        # Attendre que le healthcheck passe, pas seulement que le conteneur soit lance.
+        condition: service_healthy
