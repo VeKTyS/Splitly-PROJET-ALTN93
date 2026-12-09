@@ -15,11 +15,12 @@ describe('HttpGroupDirectory', () => {
   let baseUrl: string;
   /** Adresse ou plus rien n'ecoute : un serveur ouvert puis ferme, donc un port libre a coup sur. */
   let closedUrl: string;
-  const requestedUrls: string[] = [];
+  /** Ce que le faux group-service a recu, sous la forme "METHODE url". */
+  const requests: string[] = [];
 
   beforeAll(async () => {
     server = createServer((req, res) => {
-      requestedUrls.push(req.url ?? '');
+      requests.push(`${req.method} ${req.url}`);
       if (req.url === '/api/groups/1') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         // Reponse complete, telle que group-service la renvoie vraiment.
@@ -51,8 +52,14 @@ describe('HttpGroupDirectory', () => {
         }, 2300);
       } else if (req.url === '/api/groups/81') {
         // Muet : accepte la connexion et ne repond jamais.
+      } else if (req.url === '/api/groups/72') {
+        // Panne reseau en pleine reponse : 200 annonce, puis la connexion est coupee au milieu du corps.
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': '100' });
+        res.write('{"partici', () => req.socket.destroy());
       } else if (req.url === '/api/groups/500') {
         res.writeHead(500).end();
+      } else if (req.url === '/api/groups/503') {
+        res.writeHead(503).end();
       } else {
         res.writeHead(404, { 'Content-Type': 'application/problem+json' }).end('{"status":404}');
       }
@@ -75,15 +82,15 @@ describe('HttpGroupDirectory', () => {
     const ids = await new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(1);
 
     expect(ids).toEqual([10, 11]);
-    expect(requestedUrls).toContain('/api/groups/1');
+    expect(requests).toContain('GET /api/groups/1');
   });
 
   it('renvoie null quand group-service repond 404 (groupe inexistant)', async () => {
     expect(await new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(2)).toBeNull();
   });
 
-  it('group-service en erreur 500 -> GroupServiceUnavailableError', async () => {
-    await expect(new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(500)).rejects.toBeInstanceOf(
+  it.each([500, 503])('group-service repond HTTP %i -> GroupServiceUnavailableError', async (status) => {
+    await expect(new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(status)).rejects.toBeInstanceOf(
       GroupServiceUnavailableError,
     );
   });
@@ -91,6 +98,7 @@ describe('HttpGroupDirectory', () => {
   // La cause sert au diagnostic dans les journaux : une panne differente doit donner une cause differente.
   it.each([
     ['erreur HTTP', () => new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(500), 'HTTP 500'],
+    ['service indisponible', () => new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(503), 'HTTP 503'],
     [
       'reponse hors contrat',
       () => new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(70),
@@ -130,6 +138,13 @@ describe('HttpGroupDirectory', () => {
     const impatient = new HttpGroupDirectory(baseUrl, { connectTimeoutMs: 1000, readTimeoutMs: 200 });
 
     await expect(impatient.getParticipantIds(81)).rejects.toBeInstanceOf(GroupServiceUnavailableError);
+  });
+
+  it('connexion coupee au milieu du corps : la cause est reseau, pas "hors contrat"', async () => {
+    const call = new HttpGroupDirectory(baseUrl, TIMEOUTS).getParticipantIds(72);
+
+    // Le code exact depend du systeme (coupure vue par undici ou par le noyau).
+    await expect(call).rejects.toMatchObject({ reason: expect.stringMatching(/^(UND_ERR_SOCKET|ECONNRESET)$/) });
   });
 
   it('group-service injoignable -> GroupServiceUnavailableError', async () => {

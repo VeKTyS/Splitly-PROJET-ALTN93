@@ -63,7 +63,16 @@ export class HttpGroupDirectory implements GroupDirectory {
 
     // Reponse 200 mais hors contrat (champ renomme, corps illisible) : on ne peut pas verifier le groupe, donc 503.
     // safeParse et non parse : une ZodError lancee ici serait prise pour une erreur de saisie du client (400).
-    const body: unknown = await res.json().catch(() => undefined);
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch (err) {
+      // Deux pannes differentes : un corps qui n'est pas du JSON (SyntaxError) est un probleme de contrat,
+      // une lecture interrompue (connexion coupee, delai depasse) est un probleme de reseau.
+      throw new GroupServiceUnavailableError(
+        err instanceof SyntaxError ? 'reponse hors contrat' : networkErrorCode(err),
+      );
+    }
     const group = groupResponseSchema.safeParse(body);
     if (!group.success) {
       throw new GroupServiceUnavailableError('reponse hors contrat');
