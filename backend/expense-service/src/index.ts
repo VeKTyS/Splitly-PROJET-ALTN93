@@ -18,7 +18,10 @@ async function main() {
 
   const service = new ExpenseService(
     new SqlExpenseRepository(db),
-    new HttpGroupDirectory(env.GROUP_SERVICE_URL),
+    new HttpGroupDirectory(env.GROUP_SERVICE_URL, {
+      connectTimeoutMs: env.GROUP_SERVICE_CONNECT_TIMEOUT_MS,
+      readTimeoutMs: env.GROUP_SERVICE_READ_TIMEOUT_MS,
+    }),
     events,
   );
   const server = createApp(service).listen(env.PORT, () => {
