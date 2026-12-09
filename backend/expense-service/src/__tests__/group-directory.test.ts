@@ -18,16 +18,27 @@ describe('HttpGroupDirectory', () => {
       requestedUrls.push(req.url ?? '');
       if (req.url === '/api/groups/1') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
+        // Reponse complete, telle que group-service la renvoie vraiment.
         res.end(
           JSON.stringify({
             id: 1,
             name: 'Lyon',
+            currency: 'EUR',
+            inviteCode: 'ABCDEF',
+            createdAt: '2026-12-09T10:00:00.000Z',
             participants: [
               { id: 10, name: 'Alice' },
               { id: 11, name: 'Bob' },
             ],
           }),
         );
+      } else if (req.url === '/api/groups/70') {
+        // Hors contrat : le champ "participants" a ete renomme.
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ id: 70, name: 'Lyon', members: [{ id: 10, name: 'Alice' }] }));
+      } else if (req.url === '/api/groups/71') {
+        // Hors contrat : 200, mais le corps n'est pas du JSON.
+        res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>proxy</html>');
       } else if (req.url === '/api/groups/500') {
         res.writeHead(500).end();
       } else {
@@ -55,6 +66,15 @@ describe('HttpGroupDirectory', () => {
 
   it('group-service en erreur 500 -> GroupServiceUnavailableError', async () => {
     await expect(new HttpGroupDirectory(baseUrl).getParticipantIds(500)).rejects.toBeInstanceOf(
+      GroupServiceUnavailableError,
+    );
+  });
+
+  it.each([
+    ['champ participants renomme', 70],
+    ["corps qui n'est pas du JSON", 71],
+  ])('reponse 200 hors contrat (%s) -> GroupServiceUnavailableError', async (_cas, groupId) => {
+    await expect(new HttpGroupDirectory(baseUrl).getParticipantIds(groupId)).rejects.toBeInstanceOf(
       GroupServiceUnavailableError,
     );
   });

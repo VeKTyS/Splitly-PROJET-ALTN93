@@ -1,4 +1,15 @@
+import { z } from 'zod';
 import { GroupServiceUnavailableError } from '../lib/errors';
+
+/**
+ * Contrat de GET /api/groups/{id}, vu depuis expense-service : seulement ce qu'on lit vraiment.
+ * Les autres champs (name, currency, inviteCode...) sont ignores : group-service peut en ajouter sans nous casser.
+ */
+const groupResponseSchema = z.object({
+  participants: z.array(z.object({ id: z.number().int().positive() })),
+});
+
+export type GroupResponse = z.infer<typeof groupResponseSchema>;
 
 /**
  * Ce dont expense-service a besoin de group-service : les participants d'un groupe.
@@ -31,7 +42,13 @@ export class HttpGroupDirectory implements GroupDirectory {
       throw new GroupServiceUnavailableError();
     }
 
-    const group = (await res.json()) as { participants: { id: number }[] };
-    return group.participants.map((p) => p.id);
+    // Reponse 200 mais hors contrat (champ renomme, corps illisible) : on ne peut pas verifier le groupe, donc 503.
+    // safeParse et non parse : une ZodError lancee ici serait prise pour une erreur de saisie du client (400).
+    const body: unknown = await res.json().catch(() => undefined);
+    const group = groupResponseSchema.safeParse(body);
+    if (!group.success) {
+      throw new GroupServiceUnavailableError();
+    }
+    return group.data.participants.map((p) => p.id);
   }
 }
